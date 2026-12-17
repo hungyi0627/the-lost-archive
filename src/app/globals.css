@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+:root {
+  --void-black: #0c0907;   /* 厄拉科斯深黑岩 */
+  --dark-ash: #1c1510;     /* 焦土暗褐 */
+  --spice-amber: #c87a3b;  /* 香料琥珀橙 */
+  --aged-paper: #c9b396;   /* 沙漠暖沙 */
+  --warm-white: #efe3d0;   /* 烈日暖白 */
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--void-black);
+  color: var(--warm-white);
+  font-family: var(--font-noto-tc), sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+.font-serif-display {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+.font-mono-ui {
+  font-family: var(--font-space-mono), monospace;
+}
+
+@keyframes grainShift {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-2%, 2%); }
+  40% { transform: translate(2%, -1%); }
+  60% { transform: translate(-1%, -2%); }
+  80% { transform: translate(1%, 2%); }
+}
+
+.film-grain {
+  animation: grainShift 0.8s steps(2) infinite;
+}
+
+@keyframes lightLeakPulse {
+  0%, 100% {
+    opacity: 0.16;
+    transform: scale(1) translate(0, 0);
+  }
+  50% {
+    opacity: 0.38;
+    transform: scale(1.08) translate(2%, -2%);
+  }
+}
+
+.light-leak {
+  animation: lightLeakPulse 12s ease-in-out infinite;
+}
+
+/* 沙丘熱浪琥珀色差 */
+.chromatic-text {
+  text-shadow:
+    -1px 0 2px rgba(200, 122, 59, 0.45),
+    1px 0 2px rgba(239, 227, 208, 0.25);
+}
+
+input[type="range"].archive-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1px;
+  background: rgba(201, 179, 150, 0.28);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].archive-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 8px;
+  height: 14px;
+  background: #efe3d0;
+  border: 1px solid #0c0907;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+input[type="range"].archive-slider::-webkit-slider-thumb:hover {
+  background: #c87a3b;
+  transform: scale(1.15);
+}
+
+input[type="range"].archive-slider::-moz-range-thumb {
+  width: 8px;
+  height: 14px;
+  background: #efe3d0;
+  border: 1px solid #0c0907;
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .film-grain,
+  .light-leak {
+    animation: none !important;
+  }
+}
