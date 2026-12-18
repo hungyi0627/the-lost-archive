@@ -31,6 +31,7 @@ interface VoidSceneProps {
   onCycleChange: (next: SolarCycle) => void;
   onParamsChange: (next: GenerationParams) => void;
   onReturn: () => void;
+  storyMode?: boolean;
 }
 
 interface FloatingTrace {
@@ -46,6 +47,7 @@ export default function VoidScene({
   onCycleChange,
   onParamsChange,
   onReturn,
+  storyMode = false,
 }: VoidSceneProps) {
   const containerRef = useRef<HTMLElement>(null);
   const interactionRef = useRef(createInteractionState());
@@ -55,7 +57,7 @@ export default function VoidScene({
   const { isMobile, prefersReducedMotion, webglSupported } =
     useDeviceCapabilities();
 
-  const theme = SOLAR_THEMES[cycle];
+  const theme = SOLAR_THEMES[cycle] ?? SOLAR_THEMES.amber;
 
   const [awakened, setAwakened] = useState(false);
   const [showCreation, setShowCreation] = useState(false);
@@ -117,9 +119,8 @@ export default function VoidScene({
     if (!gyroEnabled) return;
 
     const handleOrientation = (e: DeviceOrientationEvent) => {
-      // gamma: 左右傾斜 (-90 ~ 90)，beta: 前後傾斜 (-180 ~ 180)
       const gamma = e.gamma ?? 0;
-      const beta = (e.beta ?? 45) - 45; // 以手持 45 度為水平基準
+      const beta = (e.beta ?? 45) - 45;
 
       interactionRef.current.gravityX = Math.max(Math.min(gamma / 35, 1), -1);
       interactionRef.current.gravityY = Math.max(Math.min(-beta / 35, 1), -1);
@@ -256,6 +257,8 @@ export default function VoidScene({
   };
 
   useEffect(() => {
+    if (storyMode) return;
+
     const handleWheel = (e: WheelEvent) => {
       const inter = interactionRef.current;
       inter.targetZoom = Math.min(
@@ -288,7 +291,7 @@ export default function VoidScene({
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [voiceEnabled, cycle]);
+  }, [voiceEnabled, cycle, storyMode]);
 
   const toggleSound = () => {
     const next = !soundEnabled;
@@ -320,6 +323,7 @@ export default function VoidScene({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (storyMode) return;
     if ((e.target as HTMLElement).closest("[data-ui='true']")) return;
 
     const inter = interactionRef.current;
@@ -463,189 +467,194 @@ export default function VoidScene({
         }}
       />
 
-      {/* 漂浮文字殘影 */}
-      <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
-        {traces.map((trace) => (
+      {/* 非故事模式才顯示原本的沙盒 HUD 與控制列 */}
+      {!storyMode && (
+        <>
+          {/* 漂浮文字殘影 */}
+          <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+            {traces.map((trace) => (
+              <div
+                key={trace.id}
+                style={{ left: `${trace.x}%`, top: `${trace.y}%` }}
+                className="font-serif-display chromatic-text absolute -translate-x-1/2 -translate-y-1/2 animate-pulse text-2xl font-light tracking-[0.22em] text-[#EFE3D0]/80 uppercase md:text-4xl"
+              >
+                {trace.text}
+              </div>
+            ))}
+          </div>
+
+          {/* 頂部狀態與功能列 */}
           <div
-            key={trace.id}
-            style={{ left: `${trace.x}%`, top: `${trace.y}%` }}
-            className="font-serif-display chromatic-text absolute -translate-x-1/2 -translate-y-1/2 animate-pulse text-2xl font-light tracking-[0.22em] text-[#EFE3D0]/80 uppercase md:text-4xl"
+            data-ui="true"
+            className="font-mono-ui fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-5 text-[10px] tracking-[0.22em] text-[#C9B396]/75 uppercase md:px-10 md:py-6"
           >
-            {trace.text}
+            <span className="truncate">
+              {artworkGenerated
+                ? `05 // ARCHIVE · ${params.seed}`
+                : showCreation
+                ? "04 // THE CREATION"
+                : awakened
+                ? "03 // ARRAKIS VOID"
+                : "02 // THE AWAKENING"}
+            </span>
+
+            <div className="flex items-center gap-2 md:gap-3">
+              <button
+                onClick={handleNextCycle}
+                style={{ borderColor: `${theme.accent}99` }}
+                className="cursor-pointer border px-2.5 py-1.5 text-[#EFE3D0] transition hover:opacity-80 md:px-3.5"
+              >
+                [ {theme.label} ]
+              </button>
+
+              <button
+                onClick={toggleSound}
+                className={`cursor-pointer border px-2.5 py-1.5 transition md:px-3.5 ${
+                  soundEnabled
+                    ? "border-[#C87A3B] text-[#EFE3D0]"
+                    : "border-[#C9B396]/25 hover:border-[#C87A3B] hover:text-[#EFE3D0]"
+                }`}
+              >
+                [ {soundEnabled ? "SOUND: ON" : "SOUND: OFF"} ]
+              </button>
+
+              <button
+                onClick={() => {
+                  setArtworkGenerated(false);
+                  setShowCreation((prev) => !prev);
+                }}
+                className={`cursor-pointer border px-2.5 py-1.5 transition md:px-3.5 ${
+                  showCreation
+                    ? "border-[#C87A3B] bg-[#C87A3B]/20 text-[#EFE3D0]"
+                    : "border-[#C9B396]/25 hover:border-[#C87A3B] hover:text-[#EFE3D0]"
+                }`}
+              >
+                [ {showCreation ? "CLOSE" : "CREATION"} ]
+              </button>
+
+              <button
+                onClick={onReturn}
+                className="cursor-pointer border border-[#C9B396]/25 px-2.5 py-1.5 transition hover:border-[#C87A3B] hover:text-[#EFE3D0] md:px-3.5"
+              >
+                [ EXIT ]
+              </button>
+            </div>
           </div>
-        ))}
-      </div>
 
-      {/* 頂部狀態與功能列 */}
-      <div
-        data-ui="true"
-        className="font-mono-ui fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-5 text-[10px] tracking-[0.22em] text-[#C9B396]/75 uppercase md:px-10 md:py-6"
-      >
-        <span className="truncate">
-          {artworkGenerated
-            ? `05 // ARCHIVE · ${params.seed}`
-            : showCreation
-            ? "04 // THE CREATION"
-            : awakened
-            ? "03 // ARRAKIS VOID"
-            : "02 // THE AWAKENING"}
-        </span>
+          {/* 地底巨物地震警戒條 */}
+          {wormsignUI > 0 && (
+            <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-64 -translate-x-1/2 text-center">
+              <div className="font-mono-ui mb-1.5 flex justify-between text-[9px] tracking-[0.26em] text-[#C87A3B] uppercase">
+                <span>WORMSIGN</span>
+                <span>{wormsignUI}%</span>
+              </div>
+              <div className="h-[2px] w-full bg-[#C9B396]/20">
+                <div
+                  className="h-full bg-[#C87A3B] transition-all duration-300"
+                  style={{ width: `${wormsignUI}%` }}
+                />
+              </div>
+            </div>
+          )}
 
-        <div className="flex items-center gap-2 md:gap-3">
-          <button
-            onClick={handleNextCycle}
-            style={{ borderColor: `${theme.accent}99` }}
-            className="cursor-pointer border px-2.5 py-1.5 text-[#EFE3D0] transition hover:opacity-80 md:px-3.5"
-          >
-            [ {theme.label} ]
-          </button>
-
-          <button
-            onClick={toggleSound}
-            className={`cursor-pointer border px-2.5 py-1.5 transition md:px-3.5 ${
-              soundEnabled
-                ? "border-[#C87A3B] text-[#EFE3D0]"
-                : "border-[#C9B396]/25 hover:border-[#C87A3B] hover:text-[#EFE3D0]"
-            }`}
-          >
-            [ {soundEnabled ? "SOUND: ON" : "SOUND: OFF"} ]
-          </button>
-
-          <button
-            onClick={() => {
-              setArtworkGenerated(false);
-              setShowCreation((prev) => !prev);
-            }}
-            className={`cursor-pointer border px-2.5 py-1.5 transition md:px-3.5 ${
-              showCreation
-                ? "border-[#C87A3B] bg-[#C87A3B]/20 text-[#EFE3D0]"
-                : "border-[#C9B396]/25 hover:border-[#C87A3B] hover:text-[#EFE3D0]"
-            }`}
-          >
-            [ {showCreation ? "CLOSE" : "CREATION"} ]
-          </button>
-
-          <button
-            onClick={onReturn}
-            className="cursor-pointer border border-[#C9B396]/25 px-2.5 py-1.5 transition hover:border-[#C87A3B] hover:text-[#EFE3D0] md:px-3.5"
-          >
-            [ EXIT ]
-          </button>
-        </div>
-      </div>
-
-      {/* 地底巨物地震警戒條 */}
-      {wormsignUI > 0 && (
-        <div className="pointer-events-none fixed left-1/2 top-20 z-30 w-64 -translate-x-1/2 text-center">
-          <div className="font-mono-ui mb-1.5 flex justify-between text-[9px] tracking-[0.26em] text-[#C87A3B] uppercase">
-            <span>WORMSIGN</span>
-            <span>{wormsignUI}%</span>
-          </div>
-          <div className="h-[2px] w-full bg-[#C9B396]/20">
-            <div
-              className="h-full bg-[#C87A3B] transition-all duration-300"
-              style={{ width: `${wormsignUI}%` }}
+          {showCreation && (
+            <CreationPanel
+              params={params}
+              onChange={onParamsChange}
+              onGenerateArtwork={handleGenerateArtwork}
+              onClose={() => setShowCreation(false)}
             />
+          )}
+
+          {artworkGenerated && (
+            <ArchiveBar
+              params={params}
+              savedCount={savedCount}
+              onExportPNG={handleExportPNG}
+              onRestart={handleRestart}
+            />
+          )}
+
+          {/* 中央下方詩意提示語 */}
+          <div className="pointer-events-none fixed bottom-24 left-0 right-0 z-30 px-6 text-center">
+            <p className="font-mono-ui text-[11px] tracking-[0.3em] text-[#EFE3D0]/80 uppercase transition-all duration-700 md:text-xs">
+              {poeticLine}
+            </p>
           </div>
-        </div>
+
+          {/* 底部：沙丘互動模式按鈕 + 文字輸入欄 */}
+          <div
+            data-ui="true"
+            className="fixed bottom-6 left-0 right-0 z-30 flex flex-col items-center gap-3 px-4 md:flex-row md:justify-between md:px-10"
+          >
+            <div className="font-mono-ui flex flex-wrap items-center justify-center gap-2 text-[10px] tracking-[0.18em] uppercase">
+              <button
+                onClick={triggerThumper}
+                className="cursor-pointer border border-[#C87A3B]/50 bg-[#C87A3B]/10 px-2.5 py-1 text-[#EFE3D0] transition hover:bg-[#C87A3B]/30"
+              >
+                [ SPACE: THUMPER ]
+              </button>
+              <button
+                onClick={toggleSandstorm}
+                className={`cursor-pointer border px-2.5 py-1 transition ${
+                  sandstorm
+                    ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
+                    : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
+                }`}
+              >
+                [ S: STORM ]
+              </button>
+              <button
+                onClick={toggleVortex}
+                className={`cursor-pointer border px-2.5 py-1 transition ${
+                  vortex
+                    ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
+                    : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
+                }`}
+              >
+                [ G: VORTEX ]
+              </button>
+              <button
+                onClick={toggleVoice}
+                className={`cursor-pointer border px-2.5 py-1 transition ${
+                  voiceEnabled
+                    ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
+                    : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
+                }`}
+              >
+                [ V: VOICE ]
+              </button>
+              <button
+                onClick={toggleGyro}
+                className={`cursor-pointer border px-2.5 py-1 transition ${
+                  gyroEnabled
+                    ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
+                    : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
+                }`}
+              >
+                [ {gyroEnabled ? "GYRO: ON" : "GYRO"} ]
+              </button>
+            </div>
+
+            <form onSubmit={handleTextSubmit} className="flex items-center gap-2">
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder="CARVE A WORD INTO THE SAND..."
+                maxLength={32}
+                className="font-mono-ui w-56 border-b border-[#C9B396]/30 bg-transparent py-1 text-[11px] tracking-[0.2em] text-[#EFE3D0] placeholder-[#C9B396]/40 uppercase focus:border-[#C87A3B] focus:outline-none md:w-72"
+              />
+              <button
+                type="submit"
+                className="font-mono-ui cursor-pointer text-[10px] tracking-[0.25em] text-[#C9B396]/75 transition hover:text-[#EFE3D0]"
+              >
+                [ SEND ]
+              </button>
+            </form>
+          </div>
+        </>
       )}
-
-      {showCreation && (
-        <CreationPanel
-          params={params}
-          onChange={onParamsChange}
-          onGenerateArtwork={handleGenerateArtwork}
-          onClose={() => setShowCreation(false)}
-        />
-      )}
-
-      {artworkGenerated && (
-        <ArchiveBar
-          params={params}
-          savedCount={savedCount}
-          onExportPNG={handleExportPNG}
-          onRestart={handleRestart}
-        />
-      )}
-
-      {/* 中央下方詩意提示語 */}
-      <div className="pointer-events-none fixed bottom-24 left-0 right-0 z-30 px-6 text-center">
-        <p className="font-mono-ui text-[11px] tracking-[0.3em] text-[#EFE3D0]/80 uppercase transition-all duration-700 md:text-xs">
-          {poeticLine}
-        </p>
-      </div>
-
-      {/* 底部：沙丘互動模式按鈕 + 文字輸入欄 */}
-      <div
-        data-ui="true"
-        className="fixed bottom-6 left-0 right-0 z-30 flex flex-col items-center gap-3 px-4 md:flex-row md:justify-between md:px-10"
-      >
-        <div className="font-mono-ui flex flex-wrap items-center justify-center gap-2 text-[10px] tracking-[0.18em] uppercase">
-          <button
-            onClick={triggerThumper}
-            className="cursor-pointer border border-[#C87A3B]/50 bg-[#C87A3B]/10 px-2.5 py-1 text-[#EFE3D0] transition hover:bg-[#C87A3B]/30"
-          >
-            [ SPACE: THUMPER ]
-          </button>
-          <button
-            onClick={toggleSandstorm}
-            className={`cursor-pointer border px-2.5 py-1 transition ${
-              sandstorm
-                ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
-                : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
-            }`}
-          >
-            [ S: STORM ]
-          </button>
-          <button
-            onClick={toggleVortex}
-            className={`cursor-pointer border px-2.5 py-1 transition ${
-              vortex
-                ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
-                : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
-            }`}
-          >
-            [ G: VORTEX ]
-          </button>
-          <button
-            onClick={toggleVoice}
-            className={`cursor-pointer border px-2.5 py-1 transition ${
-              voiceEnabled
-                ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
-                : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
-            }`}
-          >
-            [ V: VOICE ]
-          </button>
-          <button
-            onClick={toggleGyro}
-            className={`cursor-pointer border px-2.5 py-1 transition ${
-              gyroEnabled
-                ? "border-[#C87A3B] bg-[#C87A3B]/30 text-[#EFE3D0]"
-                : "border-[#C9B396]/25 text-[#C9B396]/70 hover:border-[#C87A3B]"
-            }`}
-          >
-            [ {gyroEnabled ? "GYRO: ON" : "GYRO"} ]
-          </button>
-        </div>
-
-        <form onSubmit={handleTextSubmit} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            placeholder="CARVE A WORD INTO THE SAND..."
-            maxLength={32}
-            className="font-mono-ui w-56 border-b border-[#C9B396]/30 bg-transparent py-1 text-[11px] tracking-[0.2em] text-[#EFE3D0] placeholder-[#C9B396]/40 uppercase focus:border-[#C87A3B] focus:outline-none md:w-72"
-          />
-          <button
-            type="submit"
-            className="font-mono-ui cursor-pointer text-[10px] tracking-[0.25em] text-[#C9B396]/75 transition hover:text-[#EFE3D0]"
-          >
-            [ SEND ]
-          </button>
-        </form>
-      </div>
     </section>
   );
 }
